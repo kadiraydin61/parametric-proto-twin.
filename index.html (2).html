@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>TIDAL MORPH — Archipelago / Parametric Proto-Twin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#15181d;color:#f3eee6;font:14px system-ui,Arial}body>canvas{position:fixed;inset:0;display:block}
+#ui{position:fixed;top:14px;left:14px;z-index:4;width:min(330px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;background:#171a20ee;border:1px solid #77756d;border-radius:16px;box-shadow:0 12px 42px #0008;padding:15px;scrollbar-width:thin}
+#ui.collapsed{width:258px}#ui.collapsed #controls{display:none}
+#toggle{float:right;padding:2px 7px;margin:0;font-size:11px}#quick{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}#quick button{font-size:10px;padding:5px 7px}
+h1{font-size:23px;letter-spacing:.04em;line-height:1.05;margin:4px 0 8px}h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;margin:14px 0 5px;color:#dfc6a1}
+small,.muted{color:#c7bdae;font-size:11px;line-height:1.45}p{margin:7px 0;line-height:1.4}button,select,input{font:inherit;margin:3px 0}button,select{border-radius:6px;border:1px solid #6f675d;background:#302d2c;color:#f5eee2;padding:7px 9px;cursor:pointer}button:hover{background:#4e463e}button.primary{background:#ddc5a2;color:#201a15;border-color:#ddc5a2;font-weight:700}input[type=range]{width:100%;accent-color:#d7bd99}input[type=file]{width:100%;font-size:11px}label{display:block;margin-top:5px;font-size:11px;color:#d4c7b8}
+#zone{font-weight:600;color:#edcfaa;font-size:13px}#status{font-size:11px;overflow-wrap:anywhere}#video{position:fixed;bottom:16px;right:16px;width:145px;display:none;z-index:4;border-radius:8px}
+#chart{width:100%;height:68px;background:#0f1114;border-radius:7px}#scores{display:grid;grid-template-columns:1fr 1fr;gap:4px;font:11px monospace;margin:9px 0}#source{font-size:11px;color:#f0d1a9;border-left:2px solid #d1ad75;padding-left:8px}#elapsed{font-size:11px}
+#hint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:2;background:#16191ebe;border:1px solid #a28d6f66;padding:8px 14px;border-radius:30px;font-size:11px;pointer-events:none;white-space:nowrap}
+#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;z-index:8;background:#14161b;padding:30px}#loading.hidden{display:none}#loading p{max-width:420px;color:#d9c5a7}
+details{font-size:11px;margin-top:8px;color:#c5b9a9}summary{cursor:pointer}
+@media(max-width:720px){#ui{top:7px;left:7px;width:min(295px,calc(100vw - 14px));padding:10px}#hint{display:none}}
+#intensityLine{display:flex;align-items:center;gap:10px;margin-top:7px}#effectiveValue{font-size:28px;font-variant-numeric:tabular-nums;color:#f1d6ad}#intensityLine span{font-size:10px;color:#c7bdae}#intensityTrack{height:8px;background:#383b40;border-radius:5px;overflow:hidden}#intensityFill{height:100%;width:0;background:linear-gradient(90deg,#84b9b2,#f0c38f,#e3a4a1);transition:width .15s}
+#ui{background:#112628f5;border-color:#547674;color:#f0f7f4;width:min(322px,calc(100vw - 28px));border-radius:10px}
+h1{font-size:30px;letter-spacing:.02em}small,.muted,label{color:#b0c8c4}#zone{color:#88d9cb}button,select{background:#20403f;border-color:#547674;color:#edf6f2}button.primary,.mode button.active{background:#b7e7d8;border-color:#b7e7d8;color:#142e2a}input[type=range]{accent-color:#91d5c5}.mode{display:flex;gap:6px;margin:10px 0}.mode button{flex:1}.params{border-top:1px solid #496461;padding-top:6px}.params label b,#speedValue{float:right;font-variant-numeric:tabular-nums;color:#d6f5ea}.actions{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}#diagram{display:block;width:100%;height:96px;background:#0b1f21;border-radius:6px;margin-top:6px}#handPreview{display:none;position:fixed;bottom:14px;right:14px;width:180px;border:1px solid #92c3b4;border-radius:8px;z-index:5}#status{color:#bde3d7}#quick button{font-size:10px}
+#routeMap{width:100%;height:148px;background:#0d2225;border-radius:6px;display:block;margin:7px 0}</style>
+</head>
+<body>
+<div id="loading"><h1>TIDAL MORPH</h1><p id="loadingText">Preparing the geometric archipelago…</p></div>
+<aside id="ui"><button id="toggle">Hide</button><small>EXPERIMENTAL WORKSHOP · PARAMETRIC PROTO-TWIN</small><h1>TIDAL<br>MORPH</h1><div id="zone">REFERENCE STATION</div><div id="controls">
+<p id="roomInfo">A geometric archipelago of walkable tunnels, elevated bridges and responsive structures.</p>
+<div class="mode"><button class="active" id="walkMode">Walk</button><button id="shapeMode">Morph</button></div>
+<div class="params">
+<label>Curvature <b id="bendValue"></b><input id="bend" type="range" min="0" max="100" value="56"></label>
+<label>Span <b id="spanValue"></b><input id="span" type="range" min="0" max="100" value="54"></label>
+<label>Twist <b id="twistValue"></b><input id="twist" type="range" min="-100" max="100" value="22"></label>
+<label>Repetition <b id="countValue"></b><input id="count" type="range" min="2" max="7" value="5" step="1"></label>
+</div>
+<div class="actions"><button id="reference">Show reference</button> <button id="resetForm">Reset form</button></div>
+<canvas id="diagram" width="280" height="96"></canvas>
+<p class="muted" id="mapping">Walk mode: thumb + index moves forward; ring turns left; pinky turns right. Release to stop.</p>
+<div class="actions"><button id="overview">Aerial view</button></div><canvas id="routeMap" width="280" height="148"></canvas><div id="quick"></div>
+<div class="actions"><button id="camera">Start camera</button> <button id="vr" class="primary">Enter VR</button> <button id="reset">Reset position</button></div>
+<label>Walk speed <b id="speedValue">1.4 m/s</b><input id="walkSpeed" type="range" min=".7" max="2.8" step=".1" value="1.4"></label>
+<p id="status">Ready · keyboard / mouse / hand tracking</p>
+<details><summary>System logic & scale</summary><p>Hand aperture → curvature. Two-hand separation → span. Hand roll → twist. More repetitions produce a denser canopy. The stationary reference and responsive twin use the same mathematical surface. One scene unit is one real-world metre; the tabletop twin is scaled 1:70. Full-size VR preserves natural headset tracking. This is a digital design prototype, not a structurally verified pavilion.</p><p>Desktop: WASD, drag to look, or Start camera. In VR, controllers can also navigate. Pinch both middle fingers to switch Walk/Morph mode; release before switching again.</p></details>
+</div></aside>
+<div id="hint">WASD · MOVE / DRAG · LOOK / MORPH · CONTROL THE GEOMETRY</div>
+<video id="video" muted autoplay playsinline></video><canvas id="handPreview" width="320" height="240"></canvas>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=id=>document.getElementById(id),status=t=>$('status').textContent=t;
+const scene=new T.Scene();scene.background=new T.Color(0xc2d9e1);scene.fog=new T.FogExp2(0xc2d9e1,.0018);
+const camera=new T.PerspectiveCamera(68,innerWidth/innerHeight,.05,650),rig=new T.Group();scene.add(rig);rig.add(camera);camera.position.y=1.65;
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.14;renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');document.body.prepend(renderer.domElement);
+scene.add(new T.HemisphereLight(0xfaf2e6,0x455068,2.3));const sun=new T.DirectionalLight(0xffebca,1.3);sun.position.set(-25,35,20);scene.add(sun);
+const TAU=Math.PI*2,clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp;
+const M=(c,r=.65,m=0,e=0,ei=0)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:e,emissiveIntensity:ei,side:T.DoubleSide});
+const basic=c=>new T.MeshBasicMaterial({color:c,side:T.DoubleSide});
+const mesh=(g,m,x=0,y=0,z=0,p=scene)=>{let o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+const box=(w,h,d,m,x,y,z,p=scene)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p);
+const cyl=(rt,rb,h,m,x,y,z,p=scene,n=28)=>mesh(new T.CylinderGeometry(rt,rb,h,n),m,x,y,z,p);
+const group=(x=0,y=0,z=0,p=scene)=>{let g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+function line(a,b,r,m,p=scene){let d=new T.Vector3().subVectors(b,a),o=cyl(r,r,d.length(),m,0,0,0,p,10);o.position.copy(a).addScaledVector(d,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o;}
+function ring(r,w,m,x,y,z,p=scene){let o=mesh(new T.TorusGeometry(r,w,8,64),m,x,y,z,p);o.rotation.x=Math.PI/2;return o;}
+function disk(r,m,x,y,z,p=scene){let o=mesh(new T.CircleGeometry(r,72),m,x,y,z,p);o.rotation.x=-Math.PI/2;return o;}
+function alpha(c,o){let m=M(c,.35,.02,c,.08);m.transparent=true;m.opacity=o;m.depthWrite=false;return m;}
+function tube(pts,r,m,p=scene,closed=false){return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,closed),Math.max(24,pts.length*3),r,8,closed),m,0,0,0,p)}
+function texture(base,stroke){let c=document.createElement('canvas');c.width=c.height=256;let x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,256,256);let s=17;for(let i=0;i<2800;i++){s=(s*1664525+1013904223)>>>0;let px=s%256;s=(s*1664525+1013904223)>>>0;let py=s%256;x.globalAlpha=.03+(i%7)*.01;x.fillStyle=stroke;x.fillRect(px,py,1+(i%3),1+(i%2));}x.globalAlpha=.18;x.strokeStyle=stroke;x.strokeRect(.5,.5,255,255);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(7,7);return t;}
+const ivory=M(0xf1e7d9,.76), stone=M(0xa39686,.75), bronze=M(0xba9c7d,.34,.65), steel=M(0xa9b2c2,.32,.6), dark=M(0x232831,.82), glow=basic(0xffe5bf);
+const deckMat=M(0xffffff,.56,.08);deckMat.map=texture('#819590','#d8e6df');
+const seaMat=new T.MeshStandardMaterial({color:0x397c91,roughness:.28,metalness:.12,transparent:false,opacity:1,side:T.DoubleSide});
+const seaGeo=new T.PlaneGeometry(490,390,1,1);seaGeo.rotateX(-Math.PI/2);const sea=new T.Mesh(seaGeo,seaMat);sea.position.set(0,-.78,-58);scene.add(sea);
+
+const modules=[],zoneFields=[],pathSegments=[],tunnelFields=[];
+const zones=[
+{id:1,name:'GATE',desc:'A triangular portal passage leads from the shore into the archipelago.',x:0,z:32,y:0,color:0xc9e2db},
+{id:2,name:'PRISM',desc:'A folded, faceted island with a hexagonal tunnel and tetrahedron sculptures.',x:-61,z:-18,y:0,color:0x8fcad2},
+{id:3,name:'ORBIT',desc:'A circular central forum with concentric rings and diagonal connections.',x:0,z:-18,y:0,color:0xe3c49b},
+{id:4,name:'LATTICE',desc:'An angular field of interlocking cubes, open steel frames and a suspended bridge.',x:62,z:-18,y:0,color:0xb0d6ca},
+{id:5,name:'SKY',desc:'An elevated polygonal terrace above the water connected by two ramp systems.',x:0,z:-91,y:11,color:0xb8c8df}
+];
+
+const defaults={bend:.56,span:.54,twist:.22,count:5};
+let target={...defaults},params={...defaults},mode='walk',showReference=false,dirty=true;
+function readControls(){target.bend=+$('bend').value/100;target.span=+$('span').value/100;target.twist=+$('twist').value/100;target.count=+$('count').value;dirty=true;}
+function syncControls(){for(let k of ['bend','span','twist']){$(k).value=Math.round(target[k]*100);$(k+'Value').textContent=k==='twist'?Math.round(target[k]*75)+'°':k==='span'?(4+target[k]*5).toFixed(1)+' m':(target[k]*3.0).toFixed(1)+' m';}$('count').value=target.count;$('countValue').textContent=target.count;}
+for(let k of ['bend','span','twist','count'])$(k).oninput=()=>{readControls();syncControls();};
+function setMode(m){mode=m;$('walkMode').classList.toggle('active',m==='walk');$('shapeMode').classList.toggle('active',m==='shape');$('mapping').textContent=m==='walk'?'Walk: thumb + index forward; ring left; pinky right. Release to stop.':'Morph: thumb/index aperture bends the shell; two hands change span; roll one palm to twist. Walk with keyboard or switch mode.';status(m==='walk'?'Walk mode':'Morph mode');}
+$('walkMode').onclick=()=>setMode('walk');$('shapeMode').onclick=()=>setMode('shape');
+$('reference').onclick=()=>{showReference=!showReference;$('reference').textContent=showReference?'Hide reference':'Show reference';for(let m of modules)m.ref.visible=showReference;};
+$('resetForm').onclick=()=>{target={...defaults};dirty=true;syncControls();};
+syncControls();
+
+// Radial archipelago: a central hub, five independent islands and a high-level cross-link.
+const nodes={
+A:{x:0,z:32,y:0,r:10}, C:{x:0,z:-18,y:0,r:14},
+W:{x:-61,z:-18,y:0,r:13}, E:{x:62,z:-18,y:0,r:13},
+SW:{x:-55,z:29,y:0,r:9}, SE:{x:55,z:29,y:0,r:9},
+N:{x:0,z:-61,y:0,r:10}, NW:{x:-66,z:-78,y:7,r:12}, NE:{x:66,z:-78,y:7,r:12},
+SKY:{x:0,z:-91,y:11,r:13}, FAR:{x:0,z:-125,y:11,r:10},
+};
+function seg(a,b,width,name,kind='ground'){let entry={a,b,width,name,kind};pathSegments.push(entry);return entry;}
+function route(points,width,name,kind='ground'){for(let i=1;i<points.length;i++)seg(points[i-1],points[i],width,name,kind);}
+function edge(a,b,f=.72){let d=Math.hypot(b.x-a.x,b.z-a.z);return {x:a.x+(b.x-a.x)*a.r*f/d,z:a.z+(b.z-a.z)*a.r*f/d,y:a.y};}
+function link(a,b,width,name,kind='ground'){
+ let u=edge(a,b),v=edge(b,a);seg(a,u,width,name,'junction');let middle=seg(u,v,width,name,kind);seg(v,b,width,name,'junction');return middle;
+}
+const entryTunnel=link(nodes.A,nodes.C,6.5,'TRIANGULAR GATE','triangle');
+const prismTunnel=link(nodes.W,nodes.C,6.0,'HEXAGON TUNNEL','hex');
+const orbitTunnel=link(nodes.C,nodes.N,6.0,'ORBIT TUNNEL','circle');
+const eastBridge=link(nodes.C,nodes.E,6.4,'TENSION BRIDGE','suspension');
+link(nodes.A,nodes.SW,5,'SOUTHWEST LINK');link(nodes.A,nodes.SE,5,'SOUTHEAST LINK');
+link(nodes.SW,nodes.W,4.8,'WEST WALK','truss');link(nodes.SE,nodes.E,4.8,'EAST WALK','truss');
+link(nodes.W,nodes.NW,5.4,'WEST ASCENT','ramp');link(nodes.E,nodes.NE,5.4,'EAST ASCENT','ramp');
+link(nodes.N,nodes.NW,4.6,'NORTHWEST ASCENT','ramp');link(nodes.N,nodes.NE,4.6,'NORTHEAST ASCENT','ramp');
+link(nodes.NW,nodes.SKY,5,'SKY BRIDGE WEST','truss');link(nodes.NE,nodes.SKY,5,'SKY BRIDGE EAST','suspension');
+link(nodes.SKY,nodes.FAR,5.4,'HORIZON BRIDGE','truss');
+
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+const railMat=M(0xb8c4cb,.3,.7);
+const bridgeMetal=M(0x446267,.32,.65),bridgeIvory=M(0xd7e9e6,.43,.18),accentMetal=M(0xc18e60,.36,.6);
+function pathDeck(s){
+ let a=V(s.a.x,s.a.y,s.a.z),b=V(s.b.x,s.b.y,s.b.z),d=b.clone().sub(a),L=d.length(),g=group((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
+ g.quaternion.setFromUnitVectors(V(0,0,1),d.clone().normalize());
+ box(s.width,.30,L+.4,deckMat,0,-.15,0,g);box(s.width+.06,.08,L,bronze,0,-.27,0,g);
+ for(let side of [-1,1]){
+  const x=side*(s.width/2-.13);box(.04,.04,L,glow,x,.035,0,g);
+  if(s.kind!=='junction'){box(.07,.07,L,bridgeMetal,x,.92,0,g);for(let j=0;j<=Math.ceil(L/3.4);j++)box(.06,.92,.06,railMat,x,.46,-L/2+L*j/Math.ceil(L/3.4),g);}
+  if(s.kind==='truss'){
+   let n=Math.ceil(L/4.2),step=L/n;
+   box(.13,.13,L,bridgeMetal,x,3.35,0,g);
+   for(let j=0;j<n;j++){let z=-L/2+j*step;line(V(x,.10,z),V(x,3.35,z+step),.07,bridgeMetal,g);line(V(x,3.35,z),V(x,.10,z+step),.055,bridgeMetal,g);if(j%2===0)line(V(-s.width/2,3.35,z),V(s.width/2,3.35,z),.06,bridgeMetal,g);}
+  }
+  if(s.kind==='suspension'){
+   const X=side*(s.width/2+.25),H=8.2;
+   for(let z of [-L*.32,L*.32]){line(V(X,-.5,z),V(X,H,z),.19,bridgeMetal,g);line(V(X,H,z),V(-X,H,z),.14,bridgeMetal,g);}
+   const cable=[];
+   for(let j=0;j<=20;j++){let t=j/20,z=-L/2+L*t,h=1.1+7.1*Math.pow(Math.abs(Math.sin(Math.PI*(t+.18)*1.46)),2);cable.push(V(X,h,z));if(j>0&&j<20)line(V(X,.15,z),V(X,h,z),.038,accentMetal,g);}
+   tube(cable,.075,bridgeMetal,g);
+  }
+ }
+ if(['triangle','hex','circle'].includes(s.kind))makeTunnel(s,g,L);
+ for(let j=0;j<=Math.floor(L/9);j++){let t=(j+.45)/(Math.floor(L/9)+1),p=a.clone().lerp(b,t),h=p.y+.8;if(h>.45){let g2=group(p.x,0,p.z);for(let si of [-1,1]){let dx=d.z/L*si*s.width*.32,dz=-d.x/L*si*s.width*.32;line(V(dx,-.75,dz),V(dx,p.y-.22,dz),.15,bridgeMetal,g2);}}}
+}
+function makeTunnel(s,g,L){
+ const n=Math.min(19,Math.max(7,Math.round(L/2.7))),rows=[],type=s.kind;
+ const half=s.width/2+.65,H=type==='triangle'?7.5:6.2;
+ function profile(){
+  if(type==='triangle')return [V(-half*1.2,.04,0),V(0,H,0),V(half*1.2,.04,0)];
+  if(type==='hex')return [V(-half,.04,0),V(-half,3.1,0),V(-half*.5,H,0),V(half*.5,H,0),V(half,3.1,0),V(half,.04,0)];
+  return Array.from({length:13},(_,i)=>V(-half*Math.cos(i*Math.PI/12),Math.max(.04,H*Math.sin(i*Math.PI/12)),0));
+ }
+ const points=profile();
+ for(let i=0;i<n;i++){
+  let z=-L*.46+i*(L*.92)/(n-1),row=group(0,0,z,g);
+  for(let j=0;j<points.length-1;j++)line(points[j],points[j+1],.095,i%3===0?accentMetal:bridgeMetal,row);
+  if(i%3===0){
+   let verts=[],idx=[],depth=Math.min(1.25,L/n*.52);
+   for(let j=0;j<points.length;j++){let p=points[j];verts.push(p.x,p.y,-depth/2,p.x,p.y,depth/2);}
+   for(let j=0;j<points.length-1;j++){let k=j*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+   let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
+   mesh(geo,alpha(type==='triangle'?0xb6d5d5:type==='hex'?0x92c1cd:0xc0d4e2,.40),0,0,0,row);
+  }
+  rows.push(row);
+ }
+ for(let i=0;i<points.length;i+=2){let p=points[i];line(V(p.x,p.y,-L*.46),V(p.x,p.y,L*.46),.055,bridgeMetal,g);}
+ tunnelFields.push({rows,type});
+}
+for(let s of pathSegments)pathDeck(s);
+
+// Polygonal islands: actual navigable terraces, varying levels and solid edges.
+const platforms=[];
+function terrace(p,n,r){
+ const a=Array.from({length:n},(_,i)=>{let q=TAU*i/n+Math.PI/n;return new T.Vector2(Math.cos(q)*r,Math.sin(q)*r);});
+ let shape=new T.Shape(a);let geo=new T.ExtrudeGeometry(shape,{depth:.48,bevelEnabled:false});geo.rotateX(-Math.PI/2);
+ mesh(geo,ivory,p.x,p.y-.46,p.z);
+ let pts=a.map(q=>V(p.x+q.x,p.y+.035,p.z-q.y));for(let i=0;i<n;i++)line(pts[i],pts[(i+1)%n],.063,accentMetal);
+ platforms.push({x:p.x,z:p.z,y:p.y,rx:r*Math.cos(Math.PI/n)*.98,rz:r*Math.cos(Math.PI/n)*.98});
+ // Inlaid polygonal rings, no walls surrounding the walkable area.
+ for(let f of [.31,.61]){let q=pts.map(v=>V(p.x+(v.x-p.x)*f,p.y+.025,p.z+(v.z-p.z)*f));for(let i=0;i<n;i++)line(q[i],q[(i+1)%n],.026,bridgeMetal);}
+ if(p.y>0){for(let a of [0,Math.PI/2,Math.PI,Math.PI*1.5])line(V(p.x+Math.cos(a)*r*.55,-.74,p.z+Math.sin(a)*r*.55),V(p.x+Math.cos(a)*r*.55,p.y-.5,p.z+Math.sin(a)*r*.55),.29,bridgeMetal);}
+}
+for(let [p,n] of [[nodes.A,6],[nodes.C,12],[nodes.W,6],[nodes.E,4],[nodes.SW,5],[nodes.SE,8],[nodes.N,10],[nodes.NW,8],[nodes.NE,6],[nodes.SKY,8],[nodes.FAR,5]])terrace(p,n,p.r);
+
+// The parametric rule is shared by each full-size module and its 1:70 twin.
+const NU=26,NV=14,topology=[];
+for(let i=0;i<NU;i++)for(let j=0;j<NV;j++){let k=i*(NV+1)+j;topology.push(k,k+NV+1,k+1,k+1,k+NV+1,k+NV+2);}
+function surfacePoint(u,v,p,variant=0){
+ const L=7.2, W=4+p.span*5, B=p.bend*3, twist=p.twist*(Math.PI*75/180);
+ const x=(u-.5)*L, z=(v-.5)*W*(.35+.65*Math.sin(Math.PI*u));
+ const h=B*Math.sin(Math.PI*u)+.6*Math.sin(Math.PI*v)+.18*Math.sin(TAU*u+variant*.65);
+ const a=twist*(u-.5)*2+variant*.09;
+ return V(x,h*Math.cos(a)-z*Math.sin(a),h*Math.sin(a)+z*Math.cos(a));
+}
+function surfaceGeometry(p,variant){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array((NU+1)*(NV+1)*3),3));g.setIndex(topology);writeSurface(g,p,variant);return g;}
+function writeSurface(g,p,variant){let a=g.attributes.position;let k=0;for(let i=0;i<=NU;i++)for(let j=0;j<=NV;j++){let v=surfacePoint(i/NU,j/NV,p,variant);a.setXYZ(k++,v.x,v.y,v.z);}a.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();}
+function ribGeometry(p,variant){const out=[];function add(a,b){out.push(a.x,a.y,a.z,b.x,b.y,b.z);}
+ for(let j=0;j<=6;j++)for(let i=0;i<NU;i++)add(surfacePoint(i/NU,j/6,p,variant),surfacePoint((i+1)/NU,j/6,p,variant));
+ for(let i=0;i<=8;i++)for(let j=0;j<NV;j++)add(surfacePoint(i/8,j/NV,p,variant),surfacePoint(i/8,(j+1)/NV,p,variant));
+ return out;}
+function makeModule(parent,variant,c){
+ let mat=M(c,.27,.18);mat.transparent=true;mat.opacity=.78;mat.depthWrite=false;
+ let g=surfaceGeometry(params,variant),o=mesh(g,mat,0,0,0,parent);
+ let ribs=new T.BufferGeometry();ribs.setAttribute('position',new T.Float32BufferAttribute(ribGeometry(params,variant),3));let wire=new T.LineSegments(ribs,new T.LineBasicMaterial({color:0x376465,transparent:true,opacity:.78}));parent.add(wire);
+ let ref=new T.LineSegments(new T.WireframeGeometry(surfaceGeometry(defaults,variant)),new T.LineBasicMaterial({color:0xffc59b,transparent:true,opacity:.34}));ref.visible=showReference;parent.add(ref);
+ modules.push({parent,g,ribs,ref,variant});
+ return o;
+}
+function label3D(z){let c=document.createElement('canvas');c.width=640;c.height=128;let x=c.getContext('2d');x.fillStyle='#173b3c';x.fillRect(0,0,640,128);x.font='bold 44px Arial';x.textAlign='center';x.fillStyle='#e0f5ee';x.fillText(z.name,320,55);x.font='23px Arial';x.fillStyle='#aad4ca';x.fillText('PARAMETRIC STATION',320,95);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;mesh(new T.PlaneGeometry(4.4,.88),new T.MeshBasicMaterial({map:t,side:T.DoubleSide}),z.x,(z.y||0)+2.5,z.z+5.2);}
+const fields=[];
+const metal=M(0x506a6d,.35,.7),joint=M(0x9cc5bd,.34,.35);
+for(let z of zones){
+ label3D({...z,z:z.z+3});zoneFields.push({zone:z,r:18});
+ let row=[];
+ for(let i=0;i<7;i++){
+  let a=TAU*i/7,g=group(z.x+Math.cos(a)*7.9,z.y+5.3+Math.sin(i*.8)*.55,z.z+Math.sin(a)*7.9);g.rotation.y=-a+Math.PI/2;
+  makeModule(g,z.id-3,z.color);row.push(g);
+  let px=z.x+Math.cos(a)*10.3,pz=z.z+Math.sin(a)*10.3;
+  line(V(px,z.y,pz),V(g.position.x,g.position.y-.18,g.position.z),.115,metal);
+ }
+ fields.push(row);
+}
+// Diverse geometric landmarks: frames, solids and nested polyhedra on separate islands.
+const geoMats=[M(0x94babd,.32,.48),M(0xd7c09d,.54,.25),M(0xcde6e2,.38,.2)];
+function edgePoly(geo,x,y,z,scale,mat){let o=mesh(geo,mat,x,y,z);o.scale.setScalar(scale);let e=new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:0x284c51}));e.scale.setScalar(scale);e.position.copy(o.position);scene.add(e);return o;}
+function openCube(p,size,angle=0){
+ let g=group(p.x,p.y+size/2,p.z),r=size/2;g.rotation.y=angle;
+ for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){let d=i^j;if(d===1||d===2||d===4){let a=V(i&1?r:-r,i&2?r:-r,i&4?r:-r),b=V(j&1?r:-r,j&2?r:-r,j&4?r:-r);line(a,b,.085,metal,g);}}
+ return g;
+}
+for(let [p,typ] of [[nodes.W,'prism'],[nodes.E,'cube'],[nodes.SW,'poly'],[nodes.SE,'cube'],[nodes.N,'orbit'],[nodes.NW,'poly'],[nodes.NE,'prism'],[nodes.FAR,'orbit']]){
+ for(let i=0;i<5;i++){let a=TAU*i/5+.25,x=p.x+Math.cos(a)*p.r*.67,z=p.z+Math.sin(a)*p.r*.67;
+  if(typ==='cube'){openCube({x,y:p.y,z},2.5+i*.28,a*.5);if(i%2===0)edgePoly(new T.BoxGeometry(1,1,1),x,p.y+1.1,z,1.2,geoMats[i%3]);}
+  else if(typ==='prism'){edgePoly(new T.TetrahedronGeometry(1.2),x,p.y+1.55,z,1.2+i*.22,geoMats[i%3]);}
+  else if(typ==='poly'){edgePoly(new T.IcosahedronGeometry(1),x,p.y+1.4,z,1.1+i*.25,geoMats[i%3]);}
+  else{let o=mesh(new T.TorusGeometry(1.7+i*.16,.095,8,40),geoMats[i%3],x,p.y+2.1,z);o.rotation.y=a;o.rotation.x=(i%2)*.25;}
+ }
+}
+// Monumental concentric vertical rings on the central island, with an unobstructed passage.
+for(let i=0;i<3;i++){let o=mesh(new T.TorusGeometry(4.7+i*.8,.10,8,48),i%2?accentMetal:metal,0,8.0+i*.8,-21-i*2.1);o.rotation.y=.2+i*.25;}
+
+// Tabletop physical-scale representation: reference (left) and live digital twin (right).
+const table=group(-3.8,0,35.1);box(1.9,.08,1.0,ivory,0,.94,0,table);for(let x of [-.75,.75])for(let z of [-.36,.36])box(.045,.9,.045,metal,x,.45,z,table);
+let fixed=group(-.44,1.0,0,table);fixed.scale.setScalar(1/70);mesh(surfaceGeometry(defaults,0),M(0xd6a780,.35),0,0,0,fixed);
+let live=group(.44,1.0,0,table);live.scale.setScalar(1/70);makeModule(live,0,0x84d2bd);
+let cLabel=document.createElement('canvas');cLabel.width=760;cLabel.height=160;let cx=cLabel.getContext('2d');cx.fillStyle='#173b3c';cx.fillRect(0,0,760,160);cx.fillStyle='#e0f5ee';cx.font='bold 36px Arial';cx.textAlign='center';cx.fillText('REFERENCE  /  LIVE TWIN',380,63);cx.font='26px Arial';cx.fillText('1:70 TABLETOP MODEL',380,112);let map=new T.CanvasTexture(cLabel);map.colorSpace=T.SRGBColorSpace;mesh(new T.PlaneGeometry(1.8,.38),new T.MeshBasicMaterial({map,side:T.DoubleSide}),0,1.45,.47,table);
+function updateGeometry(){
+ for(let m of modules){writeSurface(m.g,params,m.variant);m.ribs.attributes.position.array.set(ribGeometry(params,m.variant));m.ribs.attributes.position.needsUpdate=true;m.ribs.computeBoundingSphere();}
+ for(let row of fields)for(let i=0;i<row.length;i++)row[i].visible=Math.abs(i-3)<=Math.ceil((params.count-1)/2) && (params.count%2===1||i!==3+Math.ceil((params.count-1)/2));
+ for(let tf of tunnelFields){let n=tf.rows.length;for(let i=0;i<n;i++){let row=tf.rows[i];row.scale.set(.93+.22*params.span,.85+.32*params.bend,1);row.rotation.z=params.twist*.105*Math.sin(i*.48);let step=Math.max(1,Math.round(7/params.count));row.visible=i===0||i===n-1||i%step===0;}}
+ drawDiagram();
+}
+function drawDiagram(){let c=$('diagram'),x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.strokeStyle='#294947';x.lineWidth=1;for(let j=0;j<=6;j++){x.beginPath();x.moveTo(0,16*j);x.lineTo(280,16*j);x.stroke();}for(let p of [defaults,params]){x.strokeStyle=p===defaults?'#d6a780':'#8de0cf';x.lineWidth=p===defaults?1:2;x.beginPath();for(let i=0;i<=40;i++){let q=surfacePoint(i/40,.5,p);let a=140+q.x*31,b=79-q.y*17;i?x.lineTo(a,b):x.moveTo(a,b);}x.stroke();}x.font='10px Arial';x.fillStyle='#d6a780';x.fillText('REFERENCE',9,12);x.fillStyle='#8de0cf';x.fillText('LIVE TWIN',209,12);}
+updateGeometry();
+
+// Quick navigation and an overhead map.
+const overviewCam=new T.PerspectiveCamera(46,innerWidth/innerHeight,.1,800);overviewCam.position.set(100,220,135);overviewCam.lookAt(0,0,-46);let overhead=false;
+$('overview').onclick=()=>{if(renderer.xr.isPresenting)return;overhead=!overhead;$('overview').textContent=overhead?'Return to walk':'Aerial view';};
+function jumpToZone(id){let z=zones.find(q=>q.id===id);if(!z)return;overhead=false;$('overview').textContent='Aerial view';rig.position.set(z.x,z.y,z.z+2);ground=z.y;yaw=0;pitch=0;camera.rotation.set(0,yaw,0,'YXZ');updateZone(true);}
+for(let z of zones){let b=document.createElement('button');b.textContent=z.name;b.style.borderColor='#'+z.color.toString(16).padStart(6,'0');b.onclick=()=>jumpToZone(z.id);$('quick').append(b);}
+for(let [name,p] of [['NORTH ISLAND',nodes.N],['SKY WEST',nodes.NW],['SKY EAST',nodes.NE],['HORIZON',nodes.FAR]]){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{overhead=false;$('overview').textContent='Aerial view';rig.position.set(p.x,p.y,p.z);ground=p.y;yaw=Math.PI;pitch=0;camera.rotation.set(0,yaw,0,'YXZ');updateZone(true)};$('quick').append(b);}
+function drawMap(){const c=$('routeMap'),ctx=c.getContext('2d'),sx=x=>140+x*.89,sz=z=>116+z*.77;ctx.clearRect(0,0,280,148);for(let s of pathSegments){ctx.strokeStyle=s.kind==='ground'?'#6f8f89':s.kind==='ramp'?'#e3ba8a':'#a0d8d5';ctx.lineWidth=s.kind==='ground'?1.6:2.4;ctx.beginPath();ctx.moveTo(sx(s.a.x),sz(s.a.z));ctx.lineTo(sx(s.b.x),sz(s.b.z));ctx.stroke();}for(let p of Object.values(nodes)){ctx.fillStyle=p.y?'#e3ba8a':'#527a75';ctx.beginPath();ctx.arc(sx(p.x),sz(p.z),p.r*.34,0,TAU);ctx.fill();}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(sx(rig.position.x),sz(rig.position.z),3,0,TAU);ctx.fill();}
+
+$('toggle').onclick=()=>{let c=$('ui').classList.toggle('collapsed');$('toggle').textContent=c?'Show':'Hide';};
+
+
+// Navigation restricted to routes
+function nearestOnSeg(x,z,s){let ax=s.a.x,az=s.a.z,bx=s.b.x,bz=s.b.z,dx=bx-ax,dz=bz-az,len2=dx*dx+dz*dz||1,t=clamp(((x-ax)*dx+(z-az)*dz)/len2,0,1),px=ax+dx*t,pz=az+dz*t,dist=Math.hypot(x-px,z-pz),y=lerp(s.a.y,s.b.y,t);return {t,px,pz,dist,y,s};}
+function floorAt(x,z){let best=null,score=Infinity;for(let p of platforms){if(Math.abs(p.y-ground)<.45&&((x-p.x)/p.rx)**2+((z-p.z)/p.rz)**2<1){best={dist:0,y:p.y};score=.35;}}for(let s of pathSegments){let hit=nearestOnSeg(x,z,s),dy=Math.abs(hit.y-ground);if(hit.dist<s.width/2-.15&&dy<.45){let cost=hit.dist*.15+dy*.8; if(Math.abs(s.a.y-s.b.y)>.01&&hit.t>.005&&hit.t<.995)cost-=.24;if(cost<score){score=cost;best=hit;}}}return best;}
+
+let ground=0,yaw=0,pitch=0,drag=false,px=0,py=0,keys={},lastZone=-99;
+function move(dx,dz){for(let [sx,sz] of [[dx,dz],[dx,0],[0,dz]]){let x=rig.position.x+sx,z=rig.position.z+sz,hit=floorAt(x,z);if(hit){rig.position.x=x;rig.position.z=z;ground=hit.y;return;}}}
+function currentZone(){let best={id:1,d:1e9}; for(let z of zoneFields){let d=Math.hypot(rig.position.x-z.zone.x,rig.position.z-z.zone.z); if(d<best.d){best={id:z.zone.id,d}}} return zones.find(z=>z.id===best.id)}
+function updateZone(force=false){let z=currentZone(),id=z.id;if(id!==lastZone||force){lastZone=id;$('zone').textContent=z.name+' STATION';$('roomInfo').textContent=z.desc;}}
+$('reset').onclick=()=>{overhead=false;$('overview').textContent='Aerial view';rig.position.set(0,0,36);ground=0;yaw=0;pitch=.05;camera.rotation.set(pitch,yaw,0,'YXZ');updateZone(true)}; $('reset').onclick();
+renderer.domElement.onpointerdown=e=>{drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId)}; renderer.domElement.onpointerup=()=>drag=false; renderer.domElement.onpointercancel=()=>drag=false; renderer.domElement.onpointermove=e=>{if(drag&&!renderer.xr.isPresenting){yaw-=(e.clientX-px)*.004; pitch=clamp(pitch-(e.clientY-py)*.004,-1.25,1.25); px=e.clientX; py=e.clientY;}};
+onkeydown=e=>{if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return; keys[e.code]=true; if(e.code.startsWith('Arrow')||e.code==='Space') e.preventDefault()}; onkeyup=e=>keys[e.code]=false; onblur=()=>{keys={};drag=false}; onresize=()=>{camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight);overviewCam.aspect=innerWidth/innerHeight;overviewCam.updateProjectionMatrix()};
+
+// Shared hand processing: walk gestures and continuous parametric design are mutually exclusive.
+let stream,tracker,busy=false,gesture='',seen=0,desktopHands=[],switchLatch=false,pressed='';
+const d3=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+function handSignal(points){
+ let scale=Math.max(.0001,d3(points[0],points[9]));let ratio=i=>d3(points[4],points[i])/scale;
+ return {aperture:ratio(8),ring:ratio(16),pinky:ratio(20),middle:ratio(12),wrist:points[0],finger:points[9],roll:clamp((points[9].x-points[0].x)/scale,-1,1)};
+}
+function processHands(signals,isVR){
+ const switching=signals.length>=2&&signals.every(s=>s.middle<.34);
+ if(switching&&!switchLatch)setMode(mode==='walk'?'shape':'walk');
+ if(switching){switchLatch=true;pressed='';return '';}
+ switchLatch=false;if(!signals.length){pressed='';return '';}
+ if(mode==='shape'){
+  let h=signals[0];target.bend=clamp((h.aperture-.2)/1.12,0,1);target.twist=h.roll;
+  if(signals.length>1){let dist=d3(h.wrist,signals[1].wrist);target.span=clamp((dist-(isVR?.15:.12))/(isVR?.65:.65),0,1);}
+  dirty=true;return '';
+ }
+ let choices=signals.flatMap(h=>[[h.aperture,'forward'],[h.ring,'left'],[h.pinky,'right']]).sort((a,b)=>a[0]-b[0]);
+ let best=choices[0];pressed=best[0]<(pressed===best[1]?.43:.31)?best[1]:'';return pressed;
+}
+const connections=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[17,0]];
+function preview(r){let c=$('handPreview'),ctx=c.getContext('2d');ctx.drawImage(r.image,0,0,c.width,c.height);ctx.strokeStyle='#8bffcd';ctx.lineWidth=2;ctx.fillStyle='#fff';for(let p of r.multiHandLandmarks||[]){for(let [a,b] of connections){ctx.beginPath();ctx.moveTo(p[a].x*c.width,p[a].y*c.height);ctx.lineTo(p[b].x*c.width,p[b].y*c.height);ctx.stroke();}for(let a of p){ctx.beginPath();ctx.arc(a.x*c.width,a.y*c.height,2,0,TAU);ctx.fill();}}}
+function stopCam(){stream?.getTracks().forEach(t=>t.stop());stream=null;desktopHands=[];gesture='';pressed='';$('handPreview').style.display='none';$('camera').textContent='Start camera';}
+$('camera').onclick=async()=>{if(stream){stopCam();return}try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Open on HTTPS to enable camera');if(!window.Hands)await new Promise((ok,no)=>{let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';s.onload=ok;s.onerror=no;document.head.append(s)});tracker=new window.Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});tracker.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.6});tracker.onResults(r=>{if(!stream)return;desktopHands=(r.multiHandLandmarks||[]).map(handSignal);seen=performance.now();preview(r);});stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});$('video').srcObject=stream;await $('video').play();$('handPreview').style.display='block';$('camera').textContent='Stop camera';}catch(e){stopCam();status('Camera: '+e.message)}};
+const xrHands=[renderer.xr.getHand(0),renderer.xr.getHand(1)];xrHands.forEach(h=>rig.add(h));
+function readXR(frame){
+ if(!frame)return [];let result=[];
+ for(let src of frame.session.inputSources){if(!src.hand||!frame.getJointPose)continue;let ref=renderer.xr.getReferenceSpace(),get=n=>frame.getJointPose(src.hand.get(n),ref)?.transform.position;
+  let w=get('wrist'),t=get('thumb-tip'),i=get('index-finger-tip'),m=get('middle-finger-phalanx-proximal'),mt=get('middle-finger-tip'),r=get('ring-finger-tip'),p=get('pinky-finger-tip');if(!w||!t||!i||!m||!mt||!r||!p)continue;
+  let scale=Math.max(.035,d3(w,m));result.push({aperture:d3(t,i)/scale,ring:d3(t,r)/scale,pinky:d3(t,p)/scale,middle:d3(t,mt)/scale,wrist:w,finger:m,roll:clamp((m.x-w.x)/scale,-1,1)});
+ }return result;
+}
+const vrInfo=group(0,-.44,-1.35,camera),vrCanvas=document.createElement('canvas');vrCanvas.width=640;vrCanvas.height=128;let vrTex=new T.CanvasTexture(vrCanvas);vrTex.colorSpace=T.SRGBColorSpace;mesh(new T.PlaneGeometry(.85,.17),new T.MeshBasicMaterial({map:vrTex,transparent:true,depthTest:false}),0,0,0,vrInfo);vrInfo.visible=false;
+function drawVRInfo(){let ctx=vrCanvas.getContext('2d');ctx.clearRect(0,0,640,128);ctx.fillStyle='#113334dd';ctx.fillRect(8,8,624,112);ctx.font='bold 32px Arial';ctx.fillStyle='#b5f6e2';ctx.fillText(mode==='shape'?'MORPH · aperture / span / roll':'WALK · index / ring / pinky',24,48);ctx.font='24px Arial';ctx.fillStyle='#e0f5ee';ctx.fillText('Both middle pinches: switch mode',24,92);vrTex.needsUpdate=true;}
+$('vr').onclick=async()=>{try{if(renderer.xr.isPresenting){await renderer.xr.getSession().end();return}if(!navigator.xr)throw Error('Open on Quest Browser over HTTPS');overhead=false;$('overview').textContent='Aerial view';let session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']});stopCam();rig.rotation.y=yaw;camera.rotation.set(0,0,0);await renderer.xr.setSession(session);$('vr').textContent='Exit VR';vrInfo.visible=true;session.addEventListener('end',()=>{$('vr').textContent='Enter VR';vrInfo.visible=false;camera.position.set(0,1.65,0);yaw=rig.rotation.y;rig.rotation.y=0;camera.rotation.set(0,yaw,0,'YXZ');pressed='';});}catch(e){status('VR: '+e.message)}};
+
+// Coastal scenery: open shore, sand dunes, beach grasses and a broad horizon.
+mesh(new T.SphereGeometry(450,32,18),new T.MeshBasicMaterial({color:0xc2d9e1,side:T.BackSide}),0,35,0);
+const sand= M(0xd8c6aa,.96),wetSand=M(0xb5aa98,.92),grassMat=M(0x7c846b,.85),rockMat=M(0xa59d91,.95);
+function beachBand(z0,z1,y0,y1,mat){
+ let pts=[],idx=[],N=95;
+ for(let i=0;i<=N;i++){let x=-180+360*i/N,dist=2.8*Math.sin(x*.042)+1.1*Math.sin(x*.12);pts.push(x,y0,z0+dist,x,y1,z1+dist);}
+ for(let i=0;i<N;i++){let k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3);}
+ let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();mesh(g,mat);
+}
+beachBand(45,54,-.85,-.2,wetSand);beachBand(54,68,-.2,.35,sand);beachBand(68,160,.35,2,sand);
+let seed=123;const rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+const duneGeo=new T.SphereGeometry(1,12,8),dunes=new T.InstancedMesh(duneGeo,sand,38),rocks=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),rockMat,75),tufts=new T.InstancedMesh(new T.ConeGeometry(.065,1,4),grassMat,270);
+let dummy=new T.Object3D();
+for(let i=0;i<38;i++){dummy.position.set(-110+rnd()*220,.15,65+rnd()*26);dummy.scale.set(3+rnd()*8,.4+rnd()*1.3,2+rnd()*4);dummy.rotation.set(0,rnd()*TAU,0);dummy.updateMatrix();dunes.setMatrixAt(i,dummy.matrix);}
+for(let i=0;i<75;i++){dummy.position.set(-95+rnd()*190,-.1,55+rnd()*9);dummy.scale.set(.35+rnd()*1.1,.2+rnd()*.6,.35+rnd()*.85);dummy.rotation.set(rnd(),rnd()*TAU,rnd());dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
+for(let i=0;i<270;i++){dummy.position.set(-103+rnd()*206,.35+rnd()*.2,65+rnd()*20);dummy.scale.set(.7,.4+rnd()*.9,.7);dummy.rotation.set((rnd()-.5)*.5,rnd()*TAU,(rnd()-.5)*.5);dummy.updateMatrix();tufts.setMatrixAt(i,dummy.matrix);}
+scene.add(dunes,rocks,tufts);
+
+let last=0,dir=new T.Vector3(),snapCooldown=0,lastGeom=0,lastStatus=0;
+$('walkSpeed').oninput=()=>{$('speedValue').textContent=(+$('walkSpeed').value).toFixed(1)+' m/s';};
+renderer.setAnimationLoop((ms,frame)=>{
+ let dt=Math.min(.05,Math.max(0,(ms-last)/1000||0));last=ms;
+ let xr=renderer.xr.isPresenting;
+ if(!xr&&stream&&tracker&&!busy&&$('video').readyState>=2){busy=true;tracker.send({image:$('video')}).catch(e=>{desktopHands=[];status(e.message)}).finally(()=>busy=false);}
+ let signals=xr?readXR(frame):(performance.now()-seen<250?desktopHands:[]);
+ gesture=processHands(signals,xr);let action=gesture;
+ let f=Number(action==='forward'),turn=Number(action==='right')-Number(action==='left'),side=0;
+ if(!xr){f+=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown));side=Number(!!keys.KeyD)-Number(!!keys.KeyA);turn+=Number(!!keys.ArrowRight)-Number(!!keys.ArrowLeft);yaw-=turn*dt*1.12;camera.rotation.set(pitch,yaw,0,'YXZ');camera.getWorldDirection(dir);}
+ else{for(const src of renderer.xr.getSession()?.inputSources||[]){let a=src.gamepad?.axes;if(!a)continue;let x=a.length>=4?a[2]:a[0],y=a.length>=4?a[3]:a[1];if(src.handedness==='left'){side+=Math.abs(x)>.22?x:0;f-=Math.abs(y)>.22?y:0;}else turn+=Math.abs(x)>.25?x:0;}snapCooldown-=dt;if(Math.abs(turn)>.55&&snapCooldown<=0){rig.rotation.y-=Math.sign(turn)*Math.PI/6;snapCooldown=.42;}if(Math.abs(turn)<.2)snapCooldown=0;renderer.xr.getCamera().getWorldDirection(dir);}
+ dir.y=0;if(dir.lengthSq()<.001)dir.set(0,0,-1);dir.normalize();let mag=Math.max(1,Math.hypot(f,side));let speed=+$('walkSpeed').value;if((!overhead||xr)&&Math.abs(f)+Math.abs(side)>.001)move((dir.x*f-dir.z*side)*dt*speed/mag,(dir.z*f+dir.x*side)*dt*speed/mag);
+ rig.position.y=lerp(rig.position.y,ground,Math.min(1,dt*12));updateZone();
+ if(ms-lastGeom>85&&dirty){let changed=false;for(let k of ['bend','span','twist']){let d=target[k]-params[k];if(Math.abs(d)>.002){params[k]+=d*.36;changed=true;}else params[k]=target[k];}if(params.count!==target.count){params.count=target.count;changed=true;}updateGeometry();syncControls();dirty=changed;lastGeom=ms;}
+ if(ms-lastStatus>250){if(stream||xr)status((xr?'Quest':'Camera')+' · '+signals.length+' hands · '+(mode==='shape'?'MORPH':gesture||'idle'));if(xr)drawVRInfo();drawMap();lastStatus=ms;}
+ renderer.render(scene,overhead&&!xr?overviewCam:camera);
+});
+
+$('loading').classList.add('hidden');
+</script>
+<script>setTimeout(()=>{let el=document.getElementById('loading'); if(!el.classList.contains('hidden')) document.getElementById('loadingText').textContent='The 3D engine did not finish loading. Check your internet connection, WebGL support and reload the HTTPS page.'},12000);</script>
+</body>
+</html>
